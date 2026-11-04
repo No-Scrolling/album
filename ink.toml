@@ -1,0 +1,4 @@
+name = "Album"
+package = "com.vandam.album"
+version = "0.1.0"
+version_code = 1

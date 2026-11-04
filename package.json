@@ -1,0 +1,27 @@
+{
+  "name": "album",
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ink/files": "file:../ink/packages/files",
+    "@ink/lightos": "file:../ink/packages/lightos",
+    "@ink/store": "file:../ink/packages/store",
+    "@ink/video": "file:../ink/packages/video",
+    "ink": "file:../ink/packages/ink",
+    "react": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/react-reconciler": "0.33.0",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@ink/files": "file:../ink/packages/files",
+    "@ink/lightos": "file:../ink/packages/lightos",
+    "@ink/store": "file:../ink/packages/store",
+    "@ink/video": "file:../ink/packages/video",
+    "ink": "file:../ink/packages/ink"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "ink/tsconfig",
+  "include": ["app/**/*.tsx", "lib/**/*.ts", "lib/**/*.tsx", "components/**/*.tsx"],
+  "exclude": ["node_modules", ".ink"]
+}

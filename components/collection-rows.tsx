@@ -1,25 +1,22 @@
 import { List, Row } from "ink";
-import type { MediaItem } from "@ink/files/library";
 import type { Collection } from "../lib/collections";
-import { sortedItems, useLibrary } from "../lib/library";
-import { countLabel } from "../lib/format";
+import { useLibrary } from "../lib/library";
 
-export type ChoiceRow = { key: string; title: string; items: readonly MediaItem[]; selected?: boolean; onPress: () => void; onLongPress?: () => void };
+export type ChoiceRow = { key: string; title: string; count: number; selected?: boolean; onPress: () => void; onLongPress?: () => void };
 
 /** Rows with a name and an item count. */
 export function ChoiceRows({ rows }: { rows: readonly ChoiceRow[] }) {
   return <List
-    items={rows.map(row => ({ key: row.key, title: row.title, selected: row.selected, onPress: row.onPress, onLongPress: row.onLongPress,
-      count: countLabel(row.items.length) }))}
+    items={rows}
     keyExtractor={row => row.key}
-    renderItem={row => <Row title={row.title} subtitle={row.count} selected={row.selected} onPress={row.onPress} onLongPress={row.onLongPress} />}
+    renderItem={row => <Row title={row.title} subtitle={row.count === 1 ? "1 item" : `${row.count} items`} selected={row.selected} onPress={row.onPress} onLongPress={row.onLongPress} />}
   />;
 }
 
 export function useCollectionRows(onPress: (collection: Collection) => void, selected?: string, onLongPress?: (collection: Collection) => void): ChoiceRow[] {
-  const { collections, byId } = useLibrary();
+  const { collections, counts } = useLibrary();
   return collections.map(collection => ({
-    key: collection.id, title: collection.name, items: sortedItems(collection, byId),
+    key: collection.id, title: collection.name, count: counts.groups[collection.id] ?? 0,
     selected: collection.id === selected, onPress: () => onPress(collection),
     onLongPress: onLongPress && (() => onLongPress(collection)),
   }));

@@ -6,12 +6,12 @@ import { filterLabels, useLibrary, type Filter, type View } from "../lib/library
 
 /** Chooses what the grid shows: all items, photos, videos or a collection. */
 export default function Show() {
-  const { items, view, setView } = useLibrary();
+  const { counts, view, setView } = useLibrary();
   const choose = (next: View) => { setView(next); back(); };
   const filters = useMemo(() => (Object.keys(filterLabels) as Filter[]).map((filter): ChoiceRow => ({
     key: filter, title: filterLabels[filter], selected: view === filter, onPress: () => choose(filter),
-    items: filter === "all" ? items : items.filter(item => item.mimeType.startsWith(`${filter}/`)),
-  })), [items, view]);
+    count: counts[filter],
+  })), [counts, view]);
   const collections = useCollectionRows(collection => choose({ collection: collection.id }),
     typeof view === "object" ? view.collection : undefined,
     collection => navigate({ path: "/collection/[id]/options", params: { id: collection.id } }));

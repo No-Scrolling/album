@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, Screen, back, navigate, useRouteParams } from "ink";
+import { Button, ErrorState, Image, Screen, Stack, Text, back, navigate, useAction, useRouteParams } from "ink";
 import { deleteIcon, libraryAdd, rotate90DegreesCw } from "ink/icons";
-import { contentUri, fullSource, type MediaItem } from "@ink/files/library";
+import { contentUri, type MediaItem } from "@ink/files/library";
 import { useVideo, VideoProgress } from "@ink/video";
 import { useLibrary } from "../lib/library";
 import { formatAdded } from "../lib/format";
-
-const source = (item: MediaItem) => item.mimeType.startsWith("video/") ? item.src : fullSource(item);
-
-// Rotated photos keep showing the source they opened with, turned on screen, while the file saves.
-type Shown = Record<string, { src: string; turns: number }>;
+import { usePhotoRotation } from "../lib/rotation";
 
 export default function Viewer() {
   const { id } = useRouteParams();
@@ -17,58 +13,78 @@ export default function Viewer() {
   const items = library.visible;
   const [current, setCurrent] = useState(String(id));
   const [chrome, setChrome] = useState(true);
-  const [shown, setShown] = useState<Shown>({});
+  const photos = usePhotoRotation(library.updateItem);
+  const more = useAction(library.loadMore);
+  const advance = useRef<string | null>(null);
   const position = useRef(0);
   let index = items.findIndex(item => item.id === current);
   // A deleted item is replaced by the one that moved into its place.
   if (index < 0) index = Math.min(position.current, items.length - 1);
   position.current = Math.max(index, 0);
   const item: MediaItem | undefined = items[index];
+  const next = items[index + 1];
   useEffect(() => {
+    if (library.status === "loading" || library.error) return;
     if (!item) back();
     else if (item.id !== current) setCurrent(item.id);
-  }, [item, current]);
+  }, [item, current, library.status, library.error]);
+  useEffect(() => {
+    if (library.status === "ready" && library.hasMore && index >= items.length - 5
+      && more.status !== "pending" && more.status !== "error") more.run();
+  }, [library.status, library.hasMore, index, items.length, more.status, more.run]);
+  useEffect(() => {
+    if (advance.current === current && next) {
+      advance.current = null;
+      setCurrent(next.id);
+    }
+  }, [current, next]);
   const video = !!item?.mimeType.startsWith("video/");
   const player = useVideo(item && video ? contentUri(item) : null);
+  if (library.error) return <Screen><ErrorState message={library.error.message} onRetry={library.retry} /></Screen>;
   if (!item) return <Screen immersive />;
 
   const previous = items[index - 1];
-  const next = items[index + 1];
-  const src = (entry: MediaItem) => shown[entry.id]?.src ?? source(entry);
-  const rotate = () => {
-    setShown(previous => ({ ...previous, [item.id]: { src: src(item), turns: (previous[item.id]?.turns ?? 0) + 1 } }));
-    library.rotate(item.id);
-  };
+  const { error, ...image } = photos.image(item);
+  const failure = error ?? player.error;
   return <Screen
     title={formatAdded(item.added)}
     immersive={!chrome}
     overlayBars
+    overlay={(video || failure || more.status === "error") && <Stack gap={16}>
+      {video && <VideoProgress video={player} />}
+      {failure && <Text size={18}>{failure.message}</Text>}
+      {more.status === "error" && <>
+        <Text size={18}>{more.error.message}</Text>
+        <Button onPress={more.run}>Try again</Button>
+      </>}
+    </Stack>}
     actionBar={[
-      video ? null : { icon: rotate90DegreesCw, onPress: rotate },
+      video ? null : { icon: rotate90DegreesCw, onPress: () => photos.rotate(item) },
       { icon: libraryAdd, onPress: () => { library.stage([item.id]); navigate("/add"); } },
       { icon: deleteIcon, onPress: () => { library.stage([item.id]); navigate("/delete"); } },
     ]}
   >
     <Image
       key={item.id}
-      src={src(item)}
-      rotation={([0, 90, 180, 270] as const)[(shown[item.id]?.turns ?? 0) % 4]}
-      width={item.width || 1}
-      height={item.height || 1}
+      {...image}
       fit="contain"
       bleed
       zoomable={!video}
-      preload={[next, previous].filter((entry): entry is MediaItem => !!entry).map(src)}
+      preload={[next, previous].filter((entry): entry is MediaItem => !!entry).map(entry => photos.image(entry).src)}
       videoController={player.id}
       playIcon={video && !player.rendered && !player.playing}
       onPress={video ? player.toggle : () => setChrome(visible => !visible)}
-      hasNext={!!next}
+      hasNext={!!next || library.hasMore}
       hasPrevious={!!previous}
       onSwipe={direction => {
+        advance.current = null;
         const target = direction === "next" ? next : previous;
         if (target) setCurrent(target.id);
+        else if (direction === "next" && library.hasMore) {
+          advance.current = item.id;
+          more.run();
+        }
       }}
     />
-    {video && <VideoProgress video={player} />}
   </Screen>;
 }

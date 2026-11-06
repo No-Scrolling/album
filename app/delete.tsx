@@ -3,8 +3,8 @@ import { useLibrary } from "../lib/library";
 import { countLabel } from "../lib/format";
 
 export default function Delete() {
-  const { staged, byId, remove, finish } = useLibrary();
-  const videos = staged.filter(id => byId.get(id)?.mimeType.startsWith("video/")).length;
+  const { staged, remove, finish } = useLibrary();
+  const videos = staged.filter(id => id.startsWith("video:")).length;
   const noun = staged.length === 1 ? (videos ? "this video" : "this photo")
     : videos === staged.length ? `${staged.length} videos` : videos ? countLabel(staged.length) : `${staged.length} photos`;
   const confirm = useAction(async () => {

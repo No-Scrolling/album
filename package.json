@@ -5,11 +5,11 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@ink/files": "npm:ink-framework-files@0.1.0-alpha.24",
-    "@ink/lightos": "npm:ink-framework-lightos@0.1.0-alpha.24",
-    "@ink/store": "npm:ink-framework-store@0.1.0-alpha.24",
-    "@ink/video": "npm:ink-framework-video@0.1.0-alpha.24",
-    "ink": "npm:ink-framework@0.1.0-alpha.24",
+    "@ink/files": "npm:ink-framework-files@0.1.0-alpha.25",
+    "@ink/lightos": "npm:ink-framework-lightos@0.1.0-alpha.25",
+    "@ink/store": "npm:ink-framework-store@0.1.0-alpha.25",
+    "@ink/video": "npm:ink-framework-video@0.1.0-alpha.25",
+    "ink": "npm:ink-framework@0.1.0-alpha.25",
     "react": "19.2.8"
   },
   "devDependencies": {

@@ -18,3 +18,19 @@ The latest APK is available in [Releases](https://github.com/No-Scrolling/album/
 - Rotate photos.
 - Group photos and videos into collections, then rename or delete them.
 - Select several items at once to add them to a collection or delete them.
+
+## Skip confirmations
+
+Android asks you to confirm each rotation and deletion. To skip this, turn on USB debugging, connect your phone to a computer and run:
+
+```sh
+adb shell appops set com.vandam.album MANAGE_MEDIA allow
+adb shell pm grant com.vandam.album android.permission.ACCESS_MEDIA_LOCATION
+```
+
+To revoke the permissions:
+
+```sh
+adb shell appops set com.vandam.album MANAGE_MEDIA default
+adb shell pm revoke com.vandam.album android.permission.ACCESS_MEDIA_LOCATION
+```

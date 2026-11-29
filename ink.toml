@@ -1,5 +1,6 @@
 name = "Album"
 package = "com.vandam.album"
-version = "1.0.2"
-version_code = 4
+version = "1.0.3"
+version_code = 5
 capabilities = ["media-location"]
+

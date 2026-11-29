@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NativeError, useSnapshot } from "ink";
 import { lightos } from "@ink/lightos";
-import { mediaLibrary, type MediaCounts, type MediaItem } from "@ink/files/library";
+import { mediaLibrary, type MediaCounts, type MediaItem, type MediaPage } from "@ink/files/library";
 import { collectionsStore, updateCollections, type Collection } from "./collections";
 
 type Status = "loading" | "ready" | "denied";
@@ -33,6 +33,7 @@ type Library = {
 type Loaded = { key: string; items: readonly MediaItem[]; cursor: string | null };
 const LibraryContext = createContext<Library | null>(null);
 const PAGE_SIZE = 32;
+const PAGES_AHEAD = 6;
 const EMPTY_IDS: readonly string[] = [];
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
@@ -48,6 +49,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const saved = useSnapshot(collectionsStore);
   const loading = useRef<AbortController | null>(null);
   const more = useRef<Promise<void> | null>(null);
+  const prefetched = useRef(new Map<string, Promise<MediaPage | null>>());
   const collections = useMemo(() => saved.status === "ready" ? saved.data.collections : [], [saved]);
   const groups = useMemo(() => Object.fromEntries(collections.map(collection => [collection.id, collection.items])), [collections]);
   const collection = typeof view === "object" ? collections.find(entry => entry.id === view.collection) : undefined;
@@ -57,11 +59,35 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const publish = useCallback((next: Loaded) => { current.current = next; setLoaded(next); }, []);
 
+  const publishPage = useCallback((items: readonly MediaItem[], cursor: string | null, signal: AbortSignal) => {
+    publish({ key, items, cursor });
+    // Each query prepares thumbnails. Keep a few small pages ready for a fling.
+    const pages = prefetched.current;
+    const prepare = async (cursor: string | null) => {
+      for (let n = 0; n < PAGES_AHEAD && cursor && !signal.aborted; n++) {
+        let request = pages.get(cursor);
+        if (!request) {
+          request = mediaLibrary.list({ kind, ids, cursor, limit: PAGE_SIZE, signal }).catch(() => null);
+          pages.set(cursor, request);
+        }
+        const page = await request;
+        if (!page) {
+          if (pages.get(cursor) === request) pages.delete(cursor);
+          return;
+        }
+        if (page.nextCursor === cursor) return;
+        cursor = page.nextCursor;
+      }
+    };
+    void prepare(cursor);
+  }, [key, kind, ids, publish]);
+
   const load = useCallback(async () => {
     loading.current?.abort();
     const controller = new AbortController();
     loading.current = controller;
     more.current = null;
+    prefetched.current = new Map();
     const previous = current.current?.key === key ? current.current : null;
     const target = Math.max(PAGE_SIZE, previous?.items.length ?? 0);
     if (!previous) setStatus("loading");
@@ -80,14 +106,14 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       }
       if (controller.signal.aborted) return;
       setCounts(totals);
-      publish({ key, items, cursor: page.nextCursor });
+      publishPage(items, page.nextCursor, controller.signal);
       setStatus("ready");
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof NativeError && error.kind === "permission-denied") setStatus("denied");
       else setError(error instanceof Error ? error : new Error(String(error)));
     }
-  }, [key, kind, ids, groups, publish]);
+  }, [key, kind, ids, groups, publishPage]);
 
   const loadMore = useCallback((): Promise<void> => {
     const controller = loading.current;
@@ -97,19 +123,23 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     const cursor = previous.cursor;
     const promise = (async () => {
       try {
-        const page = await mediaLibrary.list({ kind, ids, cursor, limit: PAGE_SIZE, signal: controller.signal });
+        const request = prefetched.current.get(cursor);
+        prefetched.current.delete(cursor);
+        const prepared = await request;
+        if (controller.signal.aborted || current.current?.cursor !== cursor) return;
+        const page = prepared ?? await mediaLibrary.list({ kind, ids, cursor, limit: PAGE_SIZE, signal: controller.signal });
         const latest = current.current;
         if (controller.signal.aborted || latest?.key !== key || latest.cursor !== cursor) return;
         if (page.nextCursor === cursor) throw new NativeError("protocol", "Media pagination did not advance");
         const seen = new Set(latest.items.map(item => item.id));
-        publish({ key, items: [...latest.items, ...page.items.filter(item => !seen.has(item.id))], cursor: page.nextCursor });
+        publishPage([...latest.items, ...page.items.filter(item => !seen.has(item.id))], page.nextCursor, controller.signal);
       } catch (error) {
         if (!controller.signal.aborted) throw error;
       }
     })();
     more.current = promise;
     return promise.finally(() => { if (more.current === promise) more.current = null; });
-  }, [key, kind, ids, publish]);
+  }, [key, kind, ids, publishPage]);
 
   const requestAccess = useCallback(async () => {
     try {
